@@ -2,17 +2,23 @@ import gradio as gr
 from pipeline import run
 
 
-def process(audio, nllb_model, use_input_as_ref):
+def process(audio, direction, nllb_model, use_input_as_ref):
     if audio is None:
         raise gr.Error("Please upload or record an audio file.")
 
     ref_label = "input" if use_input_as_ref else "default"
-    print("Audio input:", audio, "| NLLB:", nllb_model, "| Ref:", ref_label)
+    print(
+        "Audio input:", audio,
+        "| Direction:", direction,
+        "| NLLB:", nllb_model,
+        "| Ref:", ref_label,
+    )
     try:
         return run(
             str(audio),
             nllb_variant=nllb_model,
             use_input_as_ref=use_input_as_ref,
+            direction=direction,
         )
     except ValueError as e:
         raise gr.Error(str(e)) from e
@@ -24,7 +30,15 @@ demo = gr.Interface(
         gr.Audio(
             sources=["upload", "microphone"],
             type="filepath",
-            label="English Audio",
+            label="Source audio",
+        ),
+        gr.Dropdown(
+            choices=[
+                ("English → Korean", "en_to_ko"),
+                ("Korean → English", "ko_to_en"),
+            ],
+            value="en_to_ko",
+            label="Direction",
         ),
         gr.Dropdown(
             choices=[
@@ -40,14 +54,14 @@ demo = gr.Interface(
         ),
     ],
     outputs=[
-        gr.Textbox(label="English Transcript"),
-        gr.Textbox(label="Korean Translation"),
-        gr.Audio(label="Korean Audio"),
+        gr.Textbox(label="Source transcript"),
+        gr.Textbox(label="Translation"),
+        gr.Audio(label="Translated speech"),
     ],
     title="Local Voice Translator",
     description=(
-        "English speech to Korean speech, running locally. "
-        "Check the box to clone from your English clip, or uncheck for the built-in default voice."
+        "Bidirectional English ↔ Korean speech translation, running locally. "
+        "Check the box to clone from your source clip, or uncheck for the built-in default voice."
     ),
 )
 

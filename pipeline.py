@@ -11,6 +11,11 @@ DEFAULT_REF_TEXT = (
     "Hello, my name is Ho-Won. This is testing testing. Thank you."
 )
 
+_DIRECTION_CONFIG: dict[str, dict[str, str]] = {
+    "en_to_ko": {"whisper": "en", "tts_lang": "Korean"},
+    "ko_to_en": {"whisper": "ko", "tts_lang": "English"},
+}
+
 
 def _resolve_reference(
     input_audio: str,
@@ -30,19 +35,25 @@ def run(
     audio,
     nllb_variant: str = "original",
     use_input_as_ref: bool = True,
+    direction: str = "en_to_ko",
 ):
+    direction = direction.lower()
+    if direction not in _DIRECTION_CONFIG:
+        raise ValueError(f"Unknown direction: {direction!r}")
+
+    cfg = _DIRECTION_CONFIG[direction]
     load_model(nllb_variant)
     result = mlx_whisper.transcribe(
         audio,
         path_or_hf_repo=WHISPER,
-        language="en",
+        language=cfg["whisper"],
     )
-    english = result["text"].strip()
-    korean = translate(english)
+    source_text = result["text"].strip()
+    translated = translate(source_text, direction=direction)
 
     ref_path, ref_text = _resolve_reference(
         str(audio),
-        english,
+        source_text,
         use_input_as_ref=use_input_as_ref,
     )
 
@@ -50,15 +61,15 @@ def run(
         "uv", "run", "--project", "tts",
         "mlx_audio.tts.generate",
         "--model", TTS,
-        "--text", korean,
+        "--text", translated,
         "--ref_audio", ref_path,
         "--ref_text", ref_text,
-        "--lang_code", "Korean",
+        "--lang_code", cfg["tts_lang"],
         "--output_path", "tts/output",
     ], check=True)
 
     output = Path("tts/output/audio_000.wav").resolve()
-    return english, korean, str(output)
+    return source_text, translated, str(output)
 
 
 if __name__ == "__main__":

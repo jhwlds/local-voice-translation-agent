@@ -6,6 +6,11 @@ MODEL_ID = "facebook/nllb-200-distilled-600M"
 A14_CHECKPOINT = Path("models/nllb-a14/best.pt")
 DEVICE = "mps"
 
+_DIRECTION_LANGS: dict[str, tuple[str, str]] = {
+    "en_to_ko": ("eng_Latn", "kor_Hang"),
+    "ko_to_en": ("kor_Hang", "eng_Latn"),
+}
+
 _tokenizer: AutoTokenizer | None = None
 _model: AutoModelForSeq2SeqLM | None = None
 _current_variant: str | None = None
@@ -41,7 +46,15 @@ def load_model(variant: str = "original") -> None:
     _current_variant = variant
 
 
-def translate(text: str, variant: str | None = None) -> str:
+def translate(
+    text: str,
+    direction: str = "en_to_ko",
+    variant: str | None = None,
+) -> str:
+    direction = direction.lower()
+    if direction not in _DIRECTION_LANGS:
+        raise ValueError(f"Unknown direction: {direction!r}")
+
     if variant is not None:
         load_model(variant)
     elif _model is None:
@@ -49,12 +62,16 @@ def translate(text: str, variant: str | None = None) -> str:
 
     assert _tokenizer is not None and _model is not None
 
+    src_lang, tgt_lang = _DIRECTION_LANGS[direction]
+    _tokenizer.src_lang = src_lang
+    tgt_token_id = _tokenizer.convert_tokens_to_ids(tgt_lang)
+
     inputs = _tokenizer(text, return_tensors="pt").to(DEVICE)
 
     with torch.inference_mode():
         output = _model.generate(
             **inputs,
-            forced_bos_token_id=_tokenizer.convert_tokens_to_ids("kor_Hang"),
+            forced_bos_token_id=tgt_token_id,
             max_new_tokens=128,
         )
 
@@ -66,4 +83,5 @@ if __name__ == "__main__":
     text = "Hello, my name is Howon. This is a test for my machine translation project."
 
     print("English:", text)
-    print("Korean:", translate(text))
+    print("Korean:", translate(text, direction="en_to_ko"))
+    print("Back to English:", translate("안녕하세요.", direction="ko_to_en"))
