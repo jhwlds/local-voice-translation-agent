@@ -81,8 +81,16 @@ with gr.Blocks(title="Local Voice Translator") as demo:
             submit = gr.Button("Submit", variant="primary")
 
         with gr.Column():
-            source_transcript = gr.Textbox(label="Source transcript")
-            translation = gr.Textbox(label="Translation")
+            source_transcript = gr.Textbox(
+                label="Source transcript",
+                lines=8,
+                max_lines=12,
+            )
+            translation = gr.Textbox(
+                label="Translation",
+                lines=8,
+                max_lines=12,
+            )
             translated_speech = gr.Audio(label="Translated speech")
 
     use_input_as_ref.change(
