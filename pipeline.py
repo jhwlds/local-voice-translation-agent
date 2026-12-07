@@ -2,13 +2,14 @@ import subprocess
 from pathlib import Path
 
 import mlx_whisper
-from translate import translate
+from translate import load_model, translate
 
 WHISPER = "mlx-community/whisper-small-mlx"
 TTS = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
 
 
-def run(audio):
+def run(audio, nllb_variant: str = "original"):
+    load_model(nllb_variant)
     result = mlx_whisper.transcribe(
         audio,
         path_or_hf_repo=WHISPER,

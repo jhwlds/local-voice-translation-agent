@@ -5,3 +5,5 @@ test.m4a
 test.txt
 tts/reference.wav
 tts/output/
+data/
+models/
