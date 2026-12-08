@@ -1,146 +1,115 @@
 
-# cs479-final
+# Local Voice Translator (CS 479 Final)
 
-Local English-to-Korean speech translation with voice cloning. Runs on my Mac without cloud AI APIs.
+Bidirectional **English ↔ Korean** speech-to-speech translation on **Apple Silicon Macs**, running locally after models are downloaded. No cloud translation APIs.
 
-Tested on an M3 MacBook Air (24GB RAM).
+Tested on an M3 MacBook Air (24 GB RAM).
 
-## Goal
+## What it does
 
-Build a local app that converts English speech into Korean speech using speech recognition, machine translation, and voice cloning.
+1. **Whisper Small (MLX)** — speech → text (EN or KO)
+2. **NLLB** — text translation (choose one of three models)
+3. **Qwen3-TTS (MLX)** — translated text → speech with optional voice cloning
+4. **Gradio** — web UI at `http://127.0.0.1:7860`
 
-## Pipeline
+### Translation models (Hugging Face)
 
-1. **Whisper Small (MLX)** — English audio → English text
-2. **Translation** — English text → Korean text
-   - **NLLB-200 distilled 600M** (tested, PyTorch MPS)
-   - **A9 Transformer** (my custom model from Assignment 9, planned)
-3. **Qwen3-TTS 1.7B Base (8-bit)** — Korean text → Korean speech using a reference voice
-4. **Gradio** — Local web interface for uploading audio and viewing results
+| UI name | Hub repo | Notes |
+|--------|----------|--------|
+| Original NLLB | `facebook/nllb-200-distilled-600M` | Baseline |
+| A14 Fine-Tuned NLLB | `jhwlds/nllb-a14-en-ko` | Course fine-tune |
+| Everyday Fine-Tuned NLLB | `jhwlds/nllb-everyday-en-ko` | Course fine-tune |
+
+Models download automatically the first time you select them in the app. They are cached under `~/.cache/huggingface/` (not in this repo). Only **one** NLLB model is loaded in memory at a time.
 
 ## Requirements
 
-- Apple Silicon Mac
-- Python 3.11
-- [uv](https://docs.astral.sh/uv/)
-- FFmpeg (`brew install ffmpeg`)
+- **Mac with Apple Silicon** (M1/M2/M3 or later)
+- **Python 3.11** (see `.python-version`)
+- **[uv](https://docs.astral.sh/uv/)** package manager
+- **FFmpeg**: `brew install ffmpeg`
+- **Internet** for the first run (model downloads). After that, inference is local.
+- **Disk**: several GB free for Whisper, NLLB, and TTS caches
+- **RAM**: 16 GB minimum recommended; 24 GB comfortable when switching large models
 
-Internet access is required for the initial model downloads. After downloading, model inference runs locally.
-
-## Setup
-
-The project uses two Python environments because NLLB and MLX-Audio require different versions of Transformers.
-
-Clone the repository:
+## Setup (instructor / grader)
 
 ```bash
 git clone https://github.com/jhwlds/local-voice-translation-agent.git
-cd local-voice-translation-agent
-```
+cd local-voice-translation-agent   # or your clone directory name
 
-Install the main environment (Whisper, NLLB, and Gradio):
-
-```bash
+# Main env: Whisper, NLLB, Gradio
 uv sync --locked
-```
 
-Install the TTS environment (MLX-Audio):
-
-```bash
+# TTS env (separate Transformers version)
 uv sync --project tts --locked
 ```
 
-## Run the App
+### Voice reference (in the app)
 
-Qwen3-TTS needs a reference voice recording for voice cloning.
+No extra audio files are required for a normal demo.
 
-Place a short WAV recording (around 5–15 seconds) at:
+| Setting | What happens |
+|--------|----------------|
+| **Unchecked** (default) | **Reference voice** is shown next to source audio — **upload or record** a short (~5–15 s) clip there (required). Whisper transcribes it for `ref_text` automatically. |
+| **“Use input audio as voice reference” checked** | TTS clones from the same clip you are translating (source upload or mic). |
 
-```text
-tts/reference.wav
-```
+**Tip:** For a separate reference clip, record in the **output language** of your direction — **Korean** for English → Korean, **English** for Korean → English. That usually gives more natural pronunciation in the generated speech. Using the source clip as the reference (checkbox on) is fine for demos but may carry a foreign accent in the output language.
 
-In `pipeline.py`, update `--ref_text` to match the exact words spoken in the recording.
-
-Start the app:
+## Run
 
 ```bash
 uv run python app.py
 ```
 
-Open the local URL:
+Open **http://127.0.0.1:7860** in a browser.
+
+1. Upload or record **source audio**.
+2. Pick **direction** (EN→KO or KO→EN).
+3. Pick a **translation model** (first selection may take a minute to download).
+4. Choose **voice reference** (same clip as source, or a separate upload/recording).
+5. Click **Submit**.
+
+## Verify installation
+
+Quick text-only check (all three NLLB models, both directions):
+
+```bash
+PYTHONPATH=. uv run python scripts/verify_nllb_models.py
+```
+
+Full speech pipeline with the Everyday model (requires `test.m4a` or your own file):
+
+```bash
+PYTHONPATH=. uv run python scripts/verify_nllb_models.py --pipeline-audio test.m4a
+```
+
+## Project layout
 
 ```text
-http://127.0.0.1:7860
+app.py           # Gradio UI
+pipeline.py      # Whisper → translate → TTS
+translate.py     # NLLB load/translate (Hugging Face)
+scripts/         # Optional verification
+tts/             # Separate uv project for MLX-Audio
 ```
 
-The app lets you:
+## Troubleshooting
 
-1. Upload or record English audio.
-2. Transcribe it using Whisper.
-3. Translate the text into Korean using NLLB.
-4. Generate Korean speech using Qwen3-TTS.
-5. View the transcripts and play the generated audio.
+| Issue | What to try |
+|-------|----------------|
+| Model download fails | Check network; confirm Hub repos are reachable; free disk space |
+| `No Metal device` / MLX errors | Use Apple Silicon Mac; not supported on Intel-only Macs for MLX paths |
+| TTS subprocess fails | Run `uv sync --project tts --locked` again |
+| Korean→English sounds accented when cloning from Korean input | Uncheck input-as-reference; **record or upload an English** reference clip in the app |
+| Out of memory | Close other apps; use **Original NLLB** first; avoid rapid model switching |
 
-## Individual Tests
+## Limitations
 
-### Whisper
+- **Intel Macs**: MLX Whisper/TTS expect Apple Silicon; translation (PyTorch) may run on CPU but the full app is intended for M-series Macs.
+- Fine-tuned repos are named **en–ko**; **KO→EN** works via NLLB language codes but may be weaker than EN→KO.
+- First load of each NLLB variant downloads weights from Hugging Face (can take 1–2 minutes on a slow connection).
 
-Put a short English recording at `test.m4a`:
+## License / attribution
 
-```bash
-uv run mlx_whisper test.m4a --model mlx-community/whisper-small-mlx --language en
-```
-
-### NLLB
-
-```bash
-uv run python translate.py
-```
-
-Prints a sample English sentence and its Korean translation.
-
-### Qwen3-TTS
-
-```bash
-uv run --project tts mlx_audio.tts.generate \
-  --model mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit \
-  --text "안녕하세요. 이것은 제 번역 프로젝트입니다." \
-  --ref_audio tts/reference.wav \
-  --ref_text "Hello, my name is Ho-Won. This is testing testing. Thank you." \
-  --lang_code Korean \
-  --output_path tts/output
-```
-
-Replace `--ref_text` with the transcript of your own reference recording.
-
-### Full Pipeline
-
-```bash
-uv run python pipeline.py
-```
-
-Uses `test.m4a` as input and saves the generated Korean audio to:
-
-```text
-tts/output/audio_000.wav
-```
-
-## Current Limitations
-
-- NLLB is currently the only connected translation model.
-- Voice cloning uses a fixed reference recording.
-- Generated audio uses a fixed output filename.
-- The app is currently designed for local use on an Apple Silicon Mac.
-
-## Progress
-
-- [x] Whisper speech recognition
-- [x] NLLB English-to-Korean translation
-- [x] Qwen3-TTS voice cloning
-- [x] Full speech translation pipeline
-- [x] Gradio web interface
-- [ ] Integrate my A9 Transformer
-- [ ] Add translation model selection
-- [ ] Add reference voice upload
-- [ ] Evaluate translation and speech quality
+Course project; NLLB and Qwen weights subject to their respective Hugging Face model licenses.

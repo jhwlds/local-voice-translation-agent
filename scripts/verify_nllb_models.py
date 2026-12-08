@@ -65,7 +65,7 @@ def main() -> None:
         source, translated, out_wav = run(
             audio,
             nllb_variant="everyday",
-            use_input_as_ref=False,
+            use_input_as_ref=True,
             direction="en_to_ko",
         )
         elapsed = time.perf_counter() - t0
