@@ -1,7 +1,9 @@
+import os
 import subprocess
 from pathlib import Path
 
 import mlx_whisper
+from model_cache import resolve_model
 from translate import load_model, translate
 
 WHISPER = "mlx-community/whisper-small-mlx"
@@ -29,7 +31,7 @@ def _resolve_reference(
         ref_path = str(ref_audio)
         result = mlx_whisper.transcribe(
             ref_path,
-            path_or_hf_repo=WHISPER,
+            path_or_hf_repo=resolve_model(WHISPER),
         )
         ref_text = result["text"].strip()
         if not ref_text:
@@ -53,6 +55,9 @@ def _synthesize_speech(
     ref_text: str,
 ) -> str:
     cfg = _DIRECTION_CONFIG[direction]
+    # Make sure the TTS model is in the local cache (downloads on first use, falls back to
+    # the cache when offline); the subprocess then reads it without touching the network.
+    resolve_model(TTS)
     subprocess.run([
         "uv", "run", "--project", "tts",
         "mlx_audio.tts.generate",
@@ -62,7 +67,7 @@ def _synthesize_speech(
         "--ref_text", ref_text,
         "--lang_code", cfg["tts_lang"],
         "--output_path", "tts/output",
-    ], check=True)
+    ], check=True, env={**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
     return str(Path("tts/output/audio_000.wav").resolve())
 
 
@@ -110,7 +115,7 @@ def run(
     cfg = _DIRECTION_CONFIG[direction]
     result = mlx_whisper.transcribe(
         audio,
-        path_or_hf_repo=WHISPER,
+        path_or_hf_repo=resolve_model(WHISPER),
         language=cfg["whisper"],
     )
     source_text = result["text"].strip()

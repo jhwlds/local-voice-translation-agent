@@ -4,6 +4,8 @@ from typing import Final
 import torch
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
+from model_cache import resolve_model
+
 MODEL_IDS: Final[dict[str, str]] = {
     "original": "facebook/nllb-200-distilled-600M",
     "a14": "jhwlds/nllb-a14-en-ko",
@@ -61,18 +63,21 @@ def load_model(variant: str = "original") -> None:
         return
 
     repo_id = MODEL_IDS[variant]
+    # Resolve first: downloads on first use, falls back to the local cache when offline,
+    # and raises a clear error (keeping the currently loaded model) if neither works.
+    local_path = resolve_model(repo_id)
     _clear_loaded_model()
 
     print(f"Loading NLLB ({variant}) from {repo_id} ...")
     t0 = time.perf_counter()
     try:
-        _tokenizer = AutoTokenizer.from_pretrained(repo_id)
-        _model = AutoModelForSeq2SeqLM.from_pretrained(repo_id)
+        _tokenizer = AutoTokenizer.from_pretrained(local_path)
+        _model = AutoModelForSeq2SeqLM.from_pretrained(local_path)
     except OSError as e:
         _clear_loaded_model()
         raise RuntimeError(
-            f"Could not download or load model '{repo_id}'. "
-            "Check your internet connection, Hugging Face access, and disk space."
+            f"Could not load model '{repo_id}' from {local_path}. The cached files may be "
+            "incomplete: connect to the internet once and run the app again to re-download."
         ) from e
     except Exception as e:
         _clear_loaded_model()

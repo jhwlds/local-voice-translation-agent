@@ -1,7 +1,7 @@
 
 # Local Voice Translator (CS 479 Final)
 
-Bidirectional **English ↔ Korean** speech-to-speech translation on **Apple Silicon Macs**, running locally after models are downloaded. No cloud translation APIs.
+Bidirectional **English ↔ Korean** speech-to-speech translation on **Apple Silicon Macs**, with **all inference running locally** on your Mac after the one-time model downloads. No cloud translation APIs.
 
 Tested on an M3 MacBook Air (24 GB RAM).
 
@@ -22,13 +22,23 @@ Tested on an M3 MacBook Air (24 GB RAM).
 
 Models download automatically the first time you select them in the app. They are cached under `~/.cache/huggingface/` (not in this repo). Only **one** NLLB model is loaded in memory at a time.
 
+### Offline use
+
+Whisper, NLLB, and Qwen3-TTS all run on your machine; Hugging Face is only used to download model files. After each model has been downloaded once, `uv run python app.py` works **with or without internet** — no environment variables needed.
+
+The app is **local-first**: for each model it checks the local cache first and uses it directly, without contacting Hugging Face. Only a model that is missing from the cache is downloaded.
+
+- Each model needs internet **once** (Whisper and TTS on the first Submit, each NLLB model the first time you select it). To pre-download everything before going offline, run a Submit with each of the three translation models once.
+- Cached models load with no network access, so there is no delay when offline.
+- If a model was never downloaded, the app shows an error that an **initial download is required**; connect to the internet once and try again.
+
 ## Requirements
 
 - **Mac with Apple Silicon** (M1/M2/M3 or later)
 - **Python 3.11** (see `.python-version`)
 - **[uv](https://docs.astral.sh/uv/)** package manager
 - **FFmpeg**: `brew install ffmpeg`
-- **Internet** for the first run (model downloads). After that, inference is local.
+- **Internet** for the first run only (model downloads). After that, everything runs locally, offline if needed.
 - **Disk**: several GB free for Whisper, NLLB, and TTS caches
 - **RAM**: 16 GB minimum recommended; 24 GB comfortable when switching large models
 
@@ -98,6 +108,7 @@ PYTHONPATH=. uv run python scripts/verify_nllb_models.py --pipeline-audio test.m
 app.py           # Gradio UI
 pipeline.py      # Whisper → translate → TTS
 translate.py     # NLLB load/translate (Hugging Face)
+model_cache.py   # Local-first model lookup, download only if not cached
 scripts/         # Optional verification
 tts/             # Separate uv project for MLX-Audio
 ```
@@ -107,6 +118,7 @@ tts/             # Separate uv project for MLX-Audio
 | Issue | What to try |
 |-------|----------------|
 | Model download fails | Check network; confirm Hub repos are reachable; free disk space |
+| "An initial download is required" | That model was never downloaded; connect to the internet once and retry |
 | `No Metal device` / MLX errors | Use Apple Silicon Mac; not supported on Intel-only Macs for MLX paths |
 | TTS subprocess fails | Run `uv sync --project tts --locked` again |
 | Korean→English sounds accented when cloning from Korean input | Uncheck input-as-reference; **record or upload an English** reference clip in the app |
