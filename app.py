@@ -1,5 +1,6 @@
 import gradio as gr
 from pipeline import run
+from translate import MODEL_CHOICES
 
 
 def toggle_reference_voice(use_input_as_ref: bool):
@@ -34,7 +35,7 @@ def process(audio, direction, nllb_model, use_input_as_ref, reference_audio):
             direction=direction,
             ref_audio=ref_path,
         )
-    except ValueError as e:
+    except (ValueError, RuntimeError, OSError) as e:
         raise gr.Error(str(e)) from e
 
 
@@ -67,10 +68,7 @@ with gr.Blocks(title="Local Voice Translator") as demo:
                 label="Direction",
             )
             nllb_model = gr.Dropdown(
-                choices=[
-                    ("Original NLLB", "original"),
-                    ("A14 Fine-Tuned NLLB", "a14"),
-                ],
+                choices=MODEL_CHOICES,
                 value="original",
                 label="Translation model",
             )
