@@ -34,16 +34,24 @@ Models download automatically the first time you select them in the app. They ar
 
 ## Setup (instructor / grader)
 
+From an empty folder, run the commands below **in order** at the repo root (`cd` once after clone). When they finish without errors, setup is done—then start the app in [Run](#run).
+
 ```bash
 git clone https://github.com/jhwlds/local-voice-translation-agent.git
-cd local-voice-translation-agent   # or your clone directory name
+cd local-voice-translation-agent   # stay in the repo root for all commands below
 
-# Main env: Whisper, NLLB, Gradio
+# Main virtualenv → .venv/ (Whisper, NLLB, Gradio)
+uv venv --python 3.11
 uv sync --locked
 
-# TTS env (separate Transformers version)
+# TTS virtualenv → tts/.venv/ (--project tts points at the tts/ subfolder; do not cd into tts/)
+uv venv --python 3.11 --project tts
 uv sync --project tts --locked
 ```
+
+`uv run …` uses these envs automatically; you do **not** need `source .venv/bin/activate` unless you prefer an activated shell.
+
+**That’s it for setup.** Next: `uv run python app.py` ([Run](#run)).
 
 ### Voice reference (in the app)
 
